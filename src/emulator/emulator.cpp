@@ -17,11 +17,12 @@ int main(int argc, char **argv){
   emulator->load_memory();
 
   emulator->execute();
-  if (emulator->error){
+  if (emulator->get_error()){
     cout<<"Emulated processor executed invalid instruction"<<endl;
   }
   else{
     emulator->write_regs();
   }
+  delete emulator;
   return 0;
 }

@@ -1,6 +1,59 @@
 #include "emulator_class.hpp"
 #include "hex_map.hpp"
 
+#include <fcntl.h>
+#include <unistd.h>
+
+void Emulator::reset_terminal(){
+  if (terminal_configured){
+    return;
+  }
+
+  terminal_is_tty = isatty(STDIN_FILENO) && tcgetattr(STDIN_FILENO, &old_terminal) == 0;
+  if (terminal_is_tty){
+    termios raw_terminal = old_terminal;
+    cfmakeraw(&raw_terminal);
+    raw_terminal.c_cc[VMIN] = 0;
+    raw_terminal.c_cc[VTIME] = 0;
+    if (tcsetattr(STDIN_FILENO, TCSANOW, &raw_terminal) != 0){
+      terminal_is_tty = false;
+    }
+  }
+
+  old_terminal_flags = fcntl(STDIN_FILENO, F_GETFL, 0);
+  if (old_terminal_flags != -1){
+    fcntl(STDIN_FILENO, F_SETFL, old_terminal_flags | O_NONBLOCK);
+  }
+  terminal_configured = old_terminal_flags != -1;
+}
+
+void Emulator::stop_terminal(){
+  if (!terminal_configured){
+    return;
+  }
+
+  if (terminal_is_tty){
+    tcsetattr(STDIN_FILENO, TCSANOW, &old_terminal);
+  }
+  if (old_terminal_flags != -1){
+    fcntl(STDIN_FILENO, F_SETFL, old_terminal_flags);
+  }
+  terminal_configured = false;
+  terminal_is_tty = false;
+}
+
+void Emulator::check_terminal(){
+  if (!terminal_configured || csr[handler] == 0 || (csr[status] & 0x2) || terminal_interrupt){
+    return;
+  }
+
+  unsigned char input;
+  if (::read(STDIN_FILENO, &input, sizeof(input)) == sizeof(input)){
+    write_byte(terminal_in, input);
+    terminal_interrupt = true;
+  }
+}
+
 
 
 void Emulator::load_memory(){
@@ -26,6 +79,11 @@ void Emulator::load_memory(){
 
 void Emulator::write(uint32_t addr, uint32_t data){
 
+  if (addr >= terminal_out && addr <= terminal_out + 3){
+    cout << static_cast<char>(data & 0xFF) << flush;
+    return;
+  }
+
   write_byte(addr + 3, (data >> 24) & 0xFF);
   write_byte(addr + 2, (data >> 16) & 0xFF);
   write_byte(addr + 1, (data >> 8) & 0xFF);
@@ -33,6 +91,10 @@ void Emulator::write(uint32_t addr, uint32_t data){
 }
 
 uint32_t Emulator::read(uint32_t addr){
+  if (addr >= terminal_in && addr <= terminal_in + 3){
+    terminal_interrupt = false;
+    return read_byte(terminal_in);
+  }
   uint32_t data = 0;
   data |= (read_byte(addr + 3) << 24);
   data |= (read_byte(addr + 2) << 16);
@@ -59,7 +121,7 @@ void Emulator::interrupt(){
   registers[sp] -= 4;
   write(registers[sp], registers[pc]);
   //maskiranje prekida
-  csr[status] &= 0xFFFFFFFE;
+  csr[status] |= 0x4;
   registers[pc] = csr[handler];
 }
 
@@ -77,10 +139,12 @@ uint32_t Emulator::read_byte(uint32_t addr){
 
 void Emulator::execute(){
 
+  reset_terminal();
+
   while (true){
 
     uint32_t instruction = read(registers[pc]);
-    cout<<"PC: "<<hex<<registers[pc]<<" Instruction: "<<hex<<instruction<<endl;
+    // cout<<"PC: "<<hex<<registers[pc]<<" Instruction: "<<hex<<instruction<<endl;
     registers[pc] += 4;
 
     uint8_t oc = (instruction & 0xF0000000) >> 28;
@@ -96,6 +160,7 @@ void Emulator::execute(){
       case 0x0:{
         // cout<<"halt"<<endl;
         if (instruction == 0){
+          stop_terminal();
           return;
         }
         else{
@@ -120,8 +185,8 @@ void Emulator::execute(){
         write(registers[sp], registers[pc]);
         //cause = 4
         csr[cause] = 4;
-        //status = status & ~1
-        csr[status] &= 0xFFFFFFFE;
+        //status = status | 4
+        csr[status] |= 0x4;
         //pc = handler
         registers[pc] = csr[handler];
         break;
@@ -346,7 +411,6 @@ void Emulator::execute(){
             if (a == 0) break;
             // cout<<"ld reg"<<endl;
             registers[a] = registers[b] + displacement;
-            return;
             break;
           }
           case 0x2:{
@@ -357,10 +421,7 @@ void Emulator::execute(){
           }
           case 0x3:{
             // cout<<"pop/ret"<<endl;
-            if (a>0){
-              registers[a] = read(registers[b]);
-            }
-            //TODO sredi za oznaceni pomeraj
+            registers[a] = read(registers[b]);
             registers[b] += displacement;
             break;
           }
@@ -379,9 +440,7 @@ void Emulator::execute(){
           }
           case 0x7:{
             // cout<<"iret"<<endl;
-            if (a>0){
-              registers[a] = read(registers[b]);
-            }
+            registers[a] = read(registers[b]);
             registers[b] += displacement;
             break;
           }
@@ -402,11 +461,14 @@ void Emulator::execute(){
 
     registers[0] = 0;
 
+    check_terminal();
+
     //proveri status i da li treba da se ode u prekidnu rutinu
     if (csr[cause] == 1){
       //losa instrukcija
       error = true;
       cout<<"Emulated processor executed illegal instruction"<<endl;
+      stop_terminal();
       return;
     }
     if (!(csr[status] & 0x4) && !(csr[status] & 0x1) && timer_interrupt){
@@ -418,12 +480,13 @@ void Emulator::execute(){
 
     if (!(csr[status] & 0x4) && !(csr[status] & 0x2) && terminal_interrupt){
       //prekid terminala
-      cout<<"Terminal interrupt"<<endl;
+      // cout<<"Terminal interrupt"<<endl;
       csr[cause] = 3;
       interrupt();
     }
   }
 
+  stop_terminal();
 
 }
 

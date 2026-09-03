@@ -303,13 +303,13 @@ void Assembler::int_(){
 
 void Assembler::iret(){
   if (ended||error) return;
+  //mora prvo da dohvati status, pa tek onda pc
+  //tako sto za dohvatanje statusa ne dira sp, ali za dohvatanje pc sp duplo pomera
   // cout<<"iret"<<endl;
-  //treba ld pc, sp pa onda i sp = sp + 4
-  // 1001 0011 | 1111 1110 | 0000 0000 | 0000 0100
-  insert_command(0x93, 0xFE, 0, 4);
-  //a onda isto i za cause da se spusti sa steka
-  // 1001 0111 | 0000 1110 | 0000 0000 | 0000 0100
-  insert_command(0x97, 0x0E, 0, 4);
+  //0b1001 0b0110 | 0x0(status) 0x0 | 0xe(sp) 0x0 | 0x04
+  insert_command(0x96, 0x00, 0xE0, 0x04);
+  //0b1001 0b0011 | 0xF(pc) 0xe(sp) | 0x0 0x0 | 0x08
+  insert_command(0x93, 0xFE, 0x00, 0x08);
 }
 
 void Assembler::call(){
@@ -465,7 +465,6 @@ void Assembler::ld(uint8_t reg){
 
 void Assembler::st(uint8_t reg){
   // cout<<endl<<"st"<<endl;
-  cout<<"st reg "<<(int)reg<<endl;
   if (ended||error) return;
   if (mod_st == 0xFF) {
     error = true;

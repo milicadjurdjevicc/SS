@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <iostream>
 #include <string>
+#include <termios.h>
 
 using namespace std;
 
@@ -20,10 +21,27 @@ class Emulator{
   int status = 0, handler = 1, cause = 2;
   string mem_file;
 
+  uint32_t terminal_out = 0xFFFFFF00;
+  uint32_t terminal_in = 0xFFFFFF04;
+  termios old_terminal{};
+  int old_terminal_flags = -1;
+  bool terminal_configured = false;
+  bool terminal_is_tty = false;
+
+  void interrupt();
+
+  //memory
+  void write(uint32_t addr, uint32_t data);
+  uint32_t read(uint32_t addr);
   uint32_t read_byte(uint32_t addr);
   void write_byte(uint32_t addr, uint8_t data);
 
-  void interrupt();
+  //terminal
+  void reset_terminal();
+  void stop_terminal();
+  void check_terminal();
+
+  bool error = false, timer_interrupt = false, terminal_interrupt = false;
 
 
 public:
@@ -41,17 +59,12 @@ public:
     registers[pc] = 0x40000000;
   }
 
-  bool error = false, timer_interrupt = false, terminal_interrupt = false;
-
-
-  void load_memory();
-  void write_regs();
-  void write(uint32_t addr, uint32_t data);
-  uint32_t read(uint32_t addr);
+  bool get_error(){ return error; }
 
   void execute();
 
-
+  void load_memory();
+  void write_regs();
 };
 
 #endif
