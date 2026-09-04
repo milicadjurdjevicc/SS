@@ -97,17 +97,6 @@ void Section::fixup_pool(){
 
 void Section::print(FILE * f){
   fprintf(f, "=== SECTION: %s ===\n", name.c_str());
-  fprintf(f, "%-20s: %u\n", "index", index);
-  fprintf(f, "%-20s: %u\n", "section_num", section_num);
-  fprintf(f, "%-20s: %u\n", "location_counter", location_counter);
-  fprintf(f, "%-20s: 0x%08X\n", "start_address", start_address);
-  fprintf(f, "%-20s: %u\n", "pool_size", pool_size);
-  fprintf(f, "%-20s: %u\n", "last_pool_entry", last_pool_entry);
-  fprintf(f, "%-20s: %u\n", "relocation_fixup", relocation_fixup);
-  fprintf(f, "%-20s: %s\n", "set_start_address", set_start_address ? "true" : "false");
-  fprintf(f, "%-20s: %zu\n", "code_size", code.size());
-  fprintf(f, "%-20s: %zu\n", "relocation_entries", relocatoin_entries.size());
-  fprintf(f, "%-20s: %zu\n", "pool_entries", pool_entries.size());
 
   fprintf(f, "\nRelocation entries:\n");
   fprintf(f, "%-8s | %-16s | %-12s | %-8s | %-24s\n",
@@ -122,15 +111,6 @@ void Section::print(FILE * f){
             relocation->symbol_name.c_str());
   }
 
-  fprintf(f, "\nLiteral pool entries:\n");
-  fprintf(f, "%-12s | %-24s | %-16s\n", "LITERAL", "SYMBOL", "ADDRESSES");
-  fprintf(f, "-------------|--------------------------|----------------\n");
-  for (LiteralPoolEntry* entry: pool_entries) {
-    fprintf(f, "0x%-10X | %-24s | %-16zu\n",
-            entry->literal,
-            entry->symbol.empty() ? "-" : entry->symbol.c_str(),
-            entry->addresses.size());
-  }
 
   fprintf(f, "--------------------------------------------------\n");
 }
