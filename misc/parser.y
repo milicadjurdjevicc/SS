@@ -72,7 +72,7 @@ directive: GLOBAL symbol_list
             { assembler->ascii($2); }
            |
            EQU SYMBOL COMMA expression
-            { assembler->equ(); }
+            { assembler->equ($2); }
            |
            END
             {assembler->end(); }
@@ -202,16 +202,22 @@ jump_operand: number
                  assembler -> set_modificator(MEMDIR, 0); };
 
 expression: number
+             { assembler -> new_expression(""); }
             |
             SYMBOL
+             { assembler -> new_expression($1); }
             |
             expression MINUS number
+             { assembler -> sub_expression(""); }
             |
             expression MINUS SYMBOL
+             { assembler -> sub_expression($3); }
             |
             expression PLUS number
+             { assembler -> add_expression(""); }
             |
-            expression PLUS SYMBOL;
+            expression PLUS SYMBOL
+             { assembler -> add_expression($3); };
 
 symbol_list: symbol_list COMMA SYMBOL
               { assembler->extend_symbol_list($3); }

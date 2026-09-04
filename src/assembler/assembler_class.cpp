@@ -6,16 +6,64 @@
 //direktive
 
 void Assembler::ascii(string s){
-  // cout<<"ascii"<<endl;
   if (ended || error) return;
+  cout<<"ascii"<<endl;
   string s_stripped = s.substr(1, s.length() - 2);
   const uint8_t * string_to_code = reinterpret_cast<const uint8_t*>(s_stripped.data());
   current_section->insert_code(s_stripped.length(), string_to_code, false);
 }
 
 void Assembler::end(){
-  // cout <<"end"<<endl;
+  cout <<"end"<<endl;
   ended = true;
+
+  for (EquExpression* expression: equ_expressions){
+    cout<<expression->symbol_name << " i "  << expression->symbols.size() <<  endl;
+    if (!expression->symbols.size()) {
+      //ako su samo brojne vrednosti, nema simbola i relokacionih zapisa
+      SymbolTableEntry * entry = symbol_table->exist_name(expression->symbol_name);
+      entry->value = expression->value;
+      continue;
+    }
+
+    vector<int> section_counter;
+    for (Section* section: sections){
+      section_counter.push_back(0);
+    }
+    uint32_t addend = 0;
+
+    //prebroji koliko puta se svaka sekcija pojavljuje u izrazu
+    for (ExpressionSymbol symbol: expression->symbols){
+      SymbolTableEntry * entry = symbol_table->exist_name(symbol.symbol);
+      if (!entry){
+        error = true;
+        continue;
+      }
+      section_counter[entry->index-1] += symbol.sign; 
+      cout<<"Uvecano " <<section_counter[entry->index-1]<<endl;
+      addend += symbol.sign * entry->value;
+      cout<<"addend: "<<addend<<endl;
+    }
+    
+    int section_count = 0;
+    for (int i = 0; i < section_counter.size(); i++){
+      if (section_counter[i] != 0){
+        section_count++;
+      }
+    }
+    if (section_count > 1){
+      cout<<"greskica"<<endl;
+      error = true;
+      continue;
+    }
+
+    if (section_count == 0){
+      SymbolTableEntry * entry = symbol_table->exist_name(expression->symbol_name);
+      entry->value = addend;
+      continue;
+    }
+
+  };
 
   fixup_forward_references();
   current_section->fixup_pool();
@@ -26,13 +74,19 @@ void Assembler::end(){
 
 }
 
-void Assembler::equ(){
-  // cout<<"equ"<<endl;
+void Assembler::equ(string symbol){
+  cout<<"equ"<<endl;
+  if (ended || error) return;
+  current_equ_expression->symbol_name = symbol;
+  equ_expressions.push_back(current_equ_expression);
+  symbol_table->insert_entry(symbol, current_section->index, 0, 0, NOTYPE, LOCAL); 
+  current_equ_expression = nullptr;
+
 }
 
 void Assembler::extern_(){
-  // cout<<"extern"<<endl;
   if (ended||error) return;
+  cout<<"extern"<<endl;
   for (string symbol_name: symbol_list){
     SymbolTableEntry* existing = symbol_table->exist_name(symbol_name);
     if (existing){
@@ -54,8 +108,8 @@ void Assembler::extern_(){
 }
 
 void Assembler::global(){
-  // cout<<"global"<<endl;
   if (ended||error) return;
+  cout<<"global"<<endl;
   for (string symbol_name: symbol_list){
     SymbolTableEntry* existing = symbol_table->exist_name(symbol_name);
     if (existing){
@@ -77,14 +131,15 @@ void Assembler::global(){
 }
 
 void Assembler::skip(){
-  // cout<<"skip"<<endl;
   if (ended||error) return;
+  cout<<"skip"<<endl;
   current_section->insert_code(number, new uint8_t[number]());
 
 }
 
 void Assembler::word(string kind, string symbol){
-  // cout<<"word"<<endl;
+  if (ended||error) return;
+  cout<<"word"<<endl;
   if (kind == "s"){
     // cout << "word "<< symbol << endl;
     uint32_t symbol_num = 0;
@@ -114,8 +169,8 @@ void Assembler::word(string kind, string symbol){
 }
 
 void Assembler::section(string name){
-  // cout<<"section"<<endl;
-  if (ended || error) return;
+  if (ended||error) return;
+  cout<<"section"<<endl;
 
   if (current_section) current_section->fixup_pool();
 
@@ -291,13 +346,13 @@ void Assembler::insert_relocation_entry(Section* section, SymbolTableEntry* entr
 
 void Assembler::halt(){
   if (ended||error) return;
-  // cout<<"halt"<<endl;
+  cout<<"halt"<<endl;
   insert_command(0,0,0,0);
 }
 
 void Assembler::int_(){
   if (ended||error) return;
-  // cout<<"int"<<endl;
+  cout<<"int"<<endl;
   insert_command(16, 0, 0, 0);
 }
 
@@ -305,7 +360,7 @@ void Assembler::iret(){
   if (ended||error) return;
   //mora prvo da dohvati status, pa tek onda pc
   //tako sto za dohvatanje statusa ne dira sp, ali za dohvatanje pc sp duplo pomera
-  // cout<<"iret"<<endl;
+  cout<<"iret"<<endl;
   //0b1001 0b0110 | 0x0(status) 0x0 | 0xe(sp) 0x0 | 0x04
   insert_command(0x96, 0x00, 0xE0, 0x04);
   //0b1001 0b0011 | 0xF(pc) 0xe(sp) | 0x0 0x0 | 0x08
@@ -313,144 +368,144 @@ void Assembler::iret(){
 }
 
 void Assembler::call(){
-  // cout<<"call"<<endl;
   if (ended||error) return;
+  cout<<"call"<<endl;
   //0b0010 0x(mod_call) | 0x(reg) 0x0(pc) | 0x0 0x(disp) | 0x(disp) 
   insert_command(0x20 | mod_call, reg <<4 | 0xF, displacement>>8, displacement & 0xFF);
 }
 
 void Assembler::ret(){
-  // cout<<"ret"<<endl;
   if (ended||error) return;
+  cout<<"ret"<<endl;
   //treba ld pc, sp pa onda i sp = sp + 4
   // 1001 0011 | 1111 1110 | 0000 0000 | 0000 0100
   insert_command(0x93, 0xFE, 0, 4);
 }
 
 void Assembler::jump(){
-  // cout<<"jump"<<endl;
   if (ended||error) return;
+  cout<<"jump"<<endl;
   //jump operand
   //0b0011 0b(mod_jmp) | 0x(reg) 0x(pc) | 0x00 | 0x00
   insert_command(0x30 | mod_jmp, 0xF0, displacement>>8, displacement & 0xFF);
 }
 
 void Assembler::beq(uint8_t reg1, uint8_t reg2){
-  // cout<<"beq"<<endl;
   if (ended||error) return;
+  cout<<"beq"<<endl;
   //0b0011 0b(mod_jmp | 1) | 0x(pc) 0x(reg2) | ox(reg2) 0x0 | 0x00
   insert_command(0x31 | mod_jmp, 0xF0 | reg2, (reg1<<4)|(displacement>>8), displacement & 0xFF);
 }
 
 void Assembler::bne(uint8_t reg1, uint8_t reg2){
-  // cout<<"bne"<<endl;
   if (ended||error) return;
+  cout<<"bne"<<endl;
   //0b0011 0b(mod_jmp | 2) | 0x(pc) 0x(reg2) | ox(reg2) 0x0 | 0x00
   insert_command(0x32 | mod_jmp, 0xF0 | reg2, (reg1<<4)|(displacement>>8), displacement & 0xFF);
 }
 
 void Assembler::bgt(uint8_t reg1, uint8_t reg2){
-  // cout<<"bgt"<<endl;
   if (ended||error) return;
+  cout<<"bgt"<<endl;
   //0b0011 0b(mod_jmp | 3) | 0x(pc) 0x(reg2) | ox(reg2) 0x0 | 0x00
   insert_command(0x33 | mod_jmp, 0xF0 | reg1, (reg2<<4)|(displacement>>8), displacement & 0xFF);
 }
 
 void Assembler::push(uint8_t reg){
-  // cout<<"push"<<endl;
   if (ended||error) return;
+  cout<<"push"<<endl;
   //0b1000 0001 | 0x1110(sp) 0x0000 | 0xX(reg) 0xF | 0x1111 0x1100 (-4)
   insert_command(0x81, 0xE0, (reg<<4) | 0xF, 0xFC);
 }
 
 void Assembler::pop(uint8_t reg){
-  // cout<<"pop"<<endl;
   if (ended||error) return;
+  cout<<"pop"<<endl;
   //0b1001 0b0011 | 0xX(reg) 0xE | 0x00 | 0x04
   insert_command(0x93, (uint8_t)((reg<<4) + 0xE), 0, 4);
   
 }
 
 void Assembler::xchg(uint8_t reg1, uint8_t reg2){
-  // cout<<"xchg"<<endl;
   if (ended||error) return;
+  cout<<"xchg"<<endl;
   //0b0100 0b0000 | 0b0000 0xX(reg1) | 0xX (reg2) 0x0 | 0x00
   insert_command(0x40, reg1, reg2<<4, 0);
 }
 
 void Assembler::add(uint8_t reg1, uint8_t reg2){
-  // cout<<"add"<<endl;
   if (ended||error) return;
+  cout<<"add"<<endl;
   //0b0101 0b0000 | 0xreg2 0xreg2 | 0xreg1 0x0| 0x00
   insert_command(0x50, (reg2 << 4) | reg2, reg1<<4, 0);
 }
 
 void Assembler::sub(uint8_t reg1, uint8_t reg2){
-  // cout<<"sub"<<endl;
   if (ended||error) return;
+  cout<<"sub"<<endl;
   //0b0101 0b0001 | 0xreg2 0xreg2 | 0xreg1 0x0| 0x00
   insert_command(0x51, (reg2 << 4) | reg2, reg1<<4, 0);
 }
 
 void Assembler::mul(uint8_t reg1, uint8_t reg2){
-  // cout<<"mul"<<endl;
   if (ended||error) return;
+  cout<<"mul"<<endl;
   //0b0101 0b0010 | 0xreg2 0xreg2 | 0xreg1 0x0| 0x00
   insert_command(0x52, (reg2 << 4) | reg2, reg1<<4, 0);
 }
 
 void Assembler::div(uint8_t reg1, uint8_t reg2){
-  // cout<<"div"<<endl;
   if (ended||error) return;
+  cout<<"div"<<endl;
   //0b0101 0b0011 | 0xreg2 0xreg2 | 0xreg1 0x0| 0x00
   insert_command(0x53, (reg2 << 4) | reg2, reg1<<4, 0);
 }
 
 void Assembler::not_(uint8_t reg){
-  // cout<<"not"<<endl;
   if (ended||error) return;
+  cout<<"not"<<endl;
   //0b0110 0b0000 | 0xreg 0xreg | 0x00 | 0x00
   insert_command(0x60, (reg<<4) + reg, 0, 0);
 }
 
 void Assembler::and_(uint8_t reg1, uint8_t reg2){
-  // cout<<"and"<<endl;
   if (ended||error) return;
+  cout<<"and"<<endl;
   //0b0110 0b0001 | 0xreg2 0xreg2 | 0xreg1 0x0 | 0x00
   insert_command(0x61, (reg2<<4) + reg2, reg1<<4, 0);
 }
 
 void Assembler::or_(uint8_t reg1, uint8_t reg2){
-  // cout<<"or"<<endl;
   if (ended||error) return;
+  cout<<"or"<<endl;
   //0b0110 0b0010 | 0xreg2 0xreg2 | 0xreg1 0x0 | 0x00
   insert_command(0x62, (reg2<<4) + reg2, reg1<<4, 0);
 }
   
 void Assembler::xor_(uint8_t reg1, uint8_t reg2){
-  // cout<<"xor"<<endl;
   if (ended||error) return;
+  cout<<"xor"<<endl;
   //0b0110 0b0011 | 0xreg2 0xreg2 | 0xreg1 0x0 | 0x00
   insert_command(0x63, (reg2<<4) + reg2, reg1<<4, 0);
 }
   
 void Assembler::shl(uint8_t reg1, uint8_t reg2){
-  // cout <<"shl"<<endl;
   if (ended||error) return;
+  cout <<"shl"<<endl;
   //0b0111 0b0000 | 0xreg2 0xreg2 | 0xreg1 0x0| 0x00
   insert_command(0x70, (reg2<<4) +  reg2, reg1<<4, 0);
 }
   
 void Assembler::shr(uint8_t reg1, uint8_t reg2){
-  // cout<<"shr"<<endl;
   if (ended||error) return;
+  cout<<"shr"<<endl;
   //0b0111 0b0001 | 0xreg2 0xreg2 | 0xreg1 0x0| 0x00
   insert_command(0x71,  (reg2<<4) +  reg2, reg1<<4, 0);
 }
 
 void Assembler::ld(uint8_t reg){
-  // cout<<"ld"<<endl;
   if (ended||error) return;
+  cout<<"ld"<<endl;
   if (mode == IMM || mode == MEMDIR) this->reg = 0xF;
 
   //0b1001 0b(mod_ld) | 0x(reg) 0x(this->reg) | 0x00 | 0x00
@@ -464,8 +519,8 @@ void Assembler::ld(uint8_t reg){
 }
 
 void Assembler::st(uint8_t reg){
-  // cout<<endl<<"st"<<endl;
   if (ended||error) return;
+  cout<<endl<<"st"<<endl;
   if (mod_st == 0xFF) {
     error = true;
     return;
@@ -477,15 +532,15 @@ void Assembler::st(uint8_t reg){
 }
 
 void Assembler::csrrd(uint8_t csr, uint8_t reg){
-  // cout<<"csrrd"<<endl;
   if (ended||error) return;
+  cout<<"csrrd"<<endl;
   //0b1001 0b0000 | 0xreg 0xcsr(broj) | 0x00 | 0x00
   insert_command(0x90, (reg<<4) + csr, 0, 0);
 }
 
 void Assembler::csrwr(uint8_t reg, uint8_t csr){
-  // cout<<"csrwr"<<endl;
   if (ended||error) return;
+  cout<<"csrwr"<<endl;
   //0b1001 0b0100 | 0xcsr 0xreg | 0x00 | 0x00
   insert_command(0x94, (csr<<4) + reg, 0, 0);
 }
@@ -604,4 +659,40 @@ void Assembler::write_structures(){
     section->print(f);
   }
 
+}
+
+//equ
+
+void Assembler::new_expression(string symbol){
+  if (ended || error) return;
+  current_equ_expression = new EquExpression();
+  if (symbol == ""){
+    current_equ_expression->value = number;
+  }
+  else{
+    ExpressionSymbol new_symbol = {symbol, 1};
+    current_equ_expression->symbols.push_back(new_symbol);
+  }
+}
+
+void Assembler::add_expression(string symbol){
+  if (ended || error) return;
+  if (symbol == ""){
+    current_equ_expression->value += number;
+  }
+  else{
+    ExpressionSymbol new_symbol = {symbol, 1};
+    current_equ_expression->symbols.push_back(new_symbol);
+  }
+}
+
+void Assembler::sub_expression(string symbol){
+  if (ended || error) return;
+  if (symbol == ""){
+    current_equ_expression->value -= number;
+  }
+  else{
+    ExpressionSymbol new_symbol = {symbol, -1};
+    current_equ_expression->symbols.push_back(new_symbol);
+  }
 }

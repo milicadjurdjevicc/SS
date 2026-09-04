@@ -40,6 +40,9 @@ class Assembler{
   string struct_filename;
   Addressing_type mode;
 
+  vector<EquExpression*> equ_expressions;
+  EquExpression* current_equ_expression = nullptr;
+
 public:
 
   bool error = false;
@@ -56,7 +59,7 @@ public:
   void extern_();
   void skip();
   void ascii(string s);
-  void equ();
+  void equ(string n);
   void word(string kind, string symbol);
   void section(string name);
 
@@ -102,6 +105,10 @@ public:
 
   void write_output();
   void write_structures();
+
+  void new_expression(string symbol);
+  void add_expression(string symbol);
+  void sub_expression(string symbol);
 };
 
 

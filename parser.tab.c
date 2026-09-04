@@ -572,8 +572,8 @@ static const yytype_uint8 yyrline[] =
       99,   102,   105,   108,   111,   114,   117,   120,   123,   126,
      129,   132,   135,   138,   141,   144,   147,   150,   153,   156,
      160,   164,   168,   172,   176,   179,   182,   186,   190,   193,
-     196,   200,   204,   206,   208,   210,   212,   214,   216,   219,
-     222,   225,   228,   231
+     196,   200,   204,   207,   210,   213,   216,   219,   222,   225,
+     228,   231,   234,   237
 };
 #endif
 
@@ -1517,7 +1517,7 @@ yyreduce:
 
   case 22:
 #line 75 "misc/parser.y"
-            { assembler->equ(); }
+            { assembler->equ((yyvsp[-2].str)); }
 #line 1522 "parser.tab.c"
     break;
 
@@ -1763,44 +1763,80 @@ yyreduce:
 #line 1764 "parser.tab.c"
     break;
 
-  case 68:
-#line 217 "misc/parser.y"
-              { assembler->extend_symbol_list((yyvsp[0].str)); }
+  case 62:
+#line 205 "misc/parser.y"
+             { assembler -> new_expression(""); }
 #line 1770 "parser.tab.c"
     break;
 
-  case 69:
-#line 220 "misc/parser.y"
-              { assembler->extend_symbol_list((yyvsp[0].str)); }
+  case 63:
+#line 208 "misc/parser.y"
+             { assembler -> new_expression((yyvsp[0].str)); }
 #line 1776 "parser.tab.c"
     break;
 
-  case 70:
-#line 223 "misc/parser.y"
-                      { assembler-> word("s", (yyvsp[0].str)); }
+  case 64:
+#line 211 "misc/parser.y"
+             { assembler -> sub_expression(""); }
 #line 1782 "parser.tab.c"
     break;
 
-  case 71:
-#line 226 "misc/parser.y"
-                      { assembler -> word("n", ""); }
+  case 65:
+#line 214 "misc/parser.y"
+             { assembler -> sub_expression((yyvsp[0].str)); }
 #line 1788 "parser.tab.c"
     break;
 
-  case 72:
-#line 229 "misc/parser.y"
-                      { assembler -> word("s", (yyvsp[0].str)); }
+  case 66:
+#line 217 "misc/parser.y"
+             { assembler -> add_expression(""); }
 #line 1794 "parser.tab.c"
     break;
 
-  case 73:
-#line 232 "misc/parser.y"
-                      { assembler -> word("n", ""); }
+  case 67:
+#line 220 "misc/parser.y"
+             { assembler -> add_expression((yyvsp[0].str)); }
 #line 1800 "parser.tab.c"
     break;
 
+  case 68:
+#line 223 "misc/parser.y"
+              { assembler->extend_symbol_list((yyvsp[0].str)); }
+#line 1806 "parser.tab.c"
+    break;
 
-#line 1804 "parser.tab.c"
+  case 69:
+#line 226 "misc/parser.y"
+              { assembler->extend_symbol_list((yyvsp[0].str)); }
+#line 1812 "parser.tab.c"
+    break;
+
+  case 70:
+#line 229 "misc/parser.y"
+                      { assembler-> word("s", (yyvsp[0].str)); }
+#line 1818 "parser.tab.c"
+    break;
+
+  case 71:
+#line 232 "misc/parser.y"
+                      { assembler -> word("n", ""); }
+#line 1824 "parser.tab.c"
+    break;
+
+  case 72:
+#line 235 "misc/parser.y"
+                      { assembler -> word("s", (yyvsp[0].str)); }
+#line 1830 "parser.tab.c"
+    break;
+
+  case 73:
+#line 238 "misc/parser.y"
+                      { assembler -> word("n", ""); }
+#line 1836 "parser.tab.c"
+    break;
+
+
+#line 1840 "parser.tab.c"
 
       default: break;
     }
@@ -2032,7 +2068,7 @@ yyreturn:
 #endif
   return yyresult;
 }
-#line 236 "misc/parser.y"
+#line 242 "misc/parser.y"
 
 
 void yyerror(const char *s)

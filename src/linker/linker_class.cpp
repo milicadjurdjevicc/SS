@@ -147,6 +147,7 @@ bool Linker::valid_symbols(){
     if (entry->name[0] == '\0') continue;
     if (entry->index == 0){
       error = true;
+      cout<<"Neddefinisan simbol: "<<entry->name<<endl;
       error_message = "Neddefinisan simbol";
       return false;
     }

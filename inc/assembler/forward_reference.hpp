@@ -28,5 +28,31 @@ public:
 
 };
 
+class ExpressionSymbol{
+
+  friend class EquExpression;
+  friend class Assembler;
+  
+  string symbol;
+  int sign;
+
+public:
+
+  ExpressionSymbol(string s, int si){
+    symbol = s;
+    sign = si;
+  }
+};
+
+class EquExpression{
+  
+  friend class Assembler;
+
+  string symbol_name;
+  uint32_t value = 0;
+  vector<ExpressionSymbol> symbols;
+
+};
+
 
 #endif
