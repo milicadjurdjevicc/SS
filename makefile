@@ -33,7 +33,10 @@ PARSER_DEST_H = parser.tab.h
 LEXER_DEST = lex.yy.c
 
 
-all: $(ASSEMBLER_NAME) $(LINKER_NAME) $(EMULATOR_NAME)
+all: bin $(ASSEMBLER_NAME) $(LINKER_NAME) $(EMULATOR_NAME)
+
+bin:
+	mkdir -p bin
 
 $(PARSER_DEST_C) $(PARSER_DEST_H): $(PARSER_SRC)
 	bison -d $(PARSER_SRC)
